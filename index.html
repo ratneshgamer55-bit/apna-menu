@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="hi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0d0f12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Apna Menu (अपना मेन्यू) — ओनर कंट्रोल ऐप</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap');
+    :root { color-scheme: dark; }
+    body {
+      font-family: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+      background-color: #090b0e;
+      color: #f3f4f6;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .app-shell {
+      max-width: 480px;
+      min-height: 100vh;
+      margin: 0 auto;
+      background-color: #0d0f12;
+      border-left: 1px solid #1d212b;
+      border-right: 1px solid #1d212b;
+    }
+    @media (max-width: 500px) {
+      .app-shell { border-left: none; border-right: none; }
+    }
+    .matte-card {
+      background-color: #161920;
+      border: 1px solid #252a35;
+    }
+    .matte-input {
+      background-color: #0f1217;
+      border: 1px solid #2c3240;
+      color: #f3f4f6;
+    }
+    .matte-input:focus {
+      outline: none;
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.18);
+    }
+    .qr-box img, .qr-box canvas {
+      margin: 0 auto;
+      border-radius: 6px;
+    }
+    @media print {
+      body { background: #fff !important; color: #111 !important; }
+      .app-shell { max-width: 100%; border: none; background: #fff !important; }
+      header, nav, #qr-controls, #toast-container { display: none !important; }
+      .qr-standee {
+        border: 2px solid #111827 !important;
+        background: #111827 !important;
+        color: #fff !important;
+        break-inside: avoid;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell flex flex-col pb-20 relative">
+
+    <!-- Lock Screen Overlay -->
+    <div id="lock-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-[#090b0e] p-4">
+      <div class="w-full max-w-sm matte-card rounded-3xl p-6 text-center space-y-5 shadow-2xl">
+        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400">
+          <i data-lucide="shield-check" class="h-7 w-7"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-white">Apna Menu (अपना मेन्यू)</h1>
+          <p class="text-xs text-gray-400 mt-1">ओनर कंट्रोल ऐप • अनलॉक करने के लिए PIN डालें</p>
+        </div>
+        <form id="pin-form" class="space-y-3">
+          <input type="password" id="pin-input" inputmode="numeric" maxlength="8" placeholder="PIN (डिफ़ॉल्ट: 1234)" class="matte-input w-full rounded-2xl px-4 py-3 text-center text-lg tracking-[0.35em] font-mono" required />
+          <button type="submit" class="w-full rounded-2xl bg-amber-500 hover:bg-amber-400 py-3 text-sm font-bold text-gray-950 transition-colors">
+            ऐप खोलें
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- App Top Bar -->
+    <header class="sticky top-0 z-30 border-b border-[#202530] bg-[#0d0f12]/95 backdrop-blur-md px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400">
+          <i data-lucide="zap" class="h-4 w-4"></i>
+        </div>
+        <div>
+          <h2 class="text-sm font-bold text-white leading-tight">Apna Menu (अपना मेन्यू)</h2>
+          <p class="text-[11px] text-gray-400" id="header-subtitle">क्लाइंट कंट्रोल व पेमेंट स्टेटस</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="sync-now-btn" class="rounded-xl bg-[#161920] border border-[#252a35] p-2 text-emerald-400 hover:bg-[#1f242e]" title="Google Sheet सिंक">
+          <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+        </button>
+        <button type="button" id="lock-app-btn" class="rounded-xl bg-[#161920] border border-[#252a35] p-2 text-gray-400 hover:text-white" title="लॉक करें">
+          <i data-lucide="lock" class="h-4 w-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 p-4 space-y-4">
+
+      <!-- ==================== TAB 1: HOME / CLIENTS ==================== -->
+      <section id="page-home" class="space-y-4">
+        <!-- KPI Summary Row -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="matte-card rounded-2xl p-3 flex items-center justify-between">
+            <div>
+              <p class="text-[11px] text-gray-400">कुल क्लाइंट्स</p>
+              <p id="kpi-total" class="text-lg font-bold text-white">0</p>
+            </div>
+            <div class="text-right text-[11px]">
+              <p class="text-emerald-400">चालू: <span id="kpi-active" class="font-bold">0</span></p>
+              <p class="text-red-400">बंद: <span id="kpi-paused" class="font-bold">0</span></p>
+            </div>
+          </div>
+          <div class="matte-card rounded-2xl p-3 border-amber-500/30">
+            <p class="text-[11px] text-amber-400">आपकी कुल कमीशन कमाई</p>
+            <p class="text-lg font-bold text-white mt-0.5">₹<span id="kpi-earned">0</span></p>
+          </div>
+        </div>
+
+        <!-- Search & Filter Pills -->
+        <div class="space-y-2.5">
+          <div class="relative">
+            <i data-lucide="search" class="h-4 w-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input type="text" id="client-search" placeholder="रेस्टोरेंट या शहर खोजें..." class="matte-input w-full rounded-xl pl-10 pr-4 py-2.5 text-sm" />
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" data-filter="ALL" class="filter-pill flex-1 rounded-xl py-1.5 text-xs font-semibold bg-amber-500 text-gray-950">सभी</button>
+            <button type="button" data-filter="ACTIVE" class="filter-pill flex-1 rounded-xl py-1.5 text-xs font-medium bg-[#161920] border border-[#252a35] text-gray-300">चालू</button>
+            <button type="button" data-filter="PAUSED" class="filter-pill flex-1 rounded-xl py-1.5 text-xs font-medium bg-[#161920] border border-[#252a35] text-gray-300">बंद / बकाया</button>
+          </div>
+        </div>
+
+        <!-- Client Cards List -->
+        <div id="clients-list" class="space-y-3">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: ADD CLIENT ==================== -->
+      <section id="page-add" class="hidden space-y-4">
+        <div class="matte-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center gap-2 text-amber-400">
+            <i data-lucide="store" class="h-5 w-5"></i>
+            <h3 class="text-base font-bold text-white">नया रेस्टोरेंट जोड़ें</h3>
+          </div>
+          <form id="add-client-form" class="space-y-3">
+            <div>
+              <label for="new-id" class="block text-xs text-gray-400 mb-1">रेस्टोरेंट ID (बिना स्पेस, लिंक के लिए)</label>
+              <input type="text" id="new-id" required placeholder="जैसे: barman-dhaba" class="matte-input w-full rounded-xl px-3.5 py-2.5 text-sm font-mono" />
+            </div>
+            <div>
+              <label for="new-name" class="block text-xs text-gray-400 mb-1">रेस्टोरेंट / ढाबे का नाम</label>
+              <input type="text" id="new-name" required placeholder="जैसे: नर्मदा ढाबा, बरमान" class="matte-input w-full rounded-xl px-3.5 py-2.5 text-sm" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label for="new-wa" class="block text-xs text-gray-400 mb-1">WhatsApp नंबर</label>
+                <input type="tel" id="new-wa" required placeholder="919876543210" class="matte-input w-full rounded-xl px-3 py-2.5 text-xs font-mono" />
+              </div>
+              <div>
+                <label for="new-comm" class="block text-xs text-gray-400 mb-1">कमीशन (%)</label>
+                <input type="number" id="new-comm" value="5" min="0" max="50" step="0.5" class="matte-input w-full rounded-xl px-3 py-2.5 text-sm" />
+              </div>
+              <div>
+                <label for="new-wallet" class="block text-xs text-gray-400 mb-1">वॉलेट (₹)</label>
+                <input type="number" id="new-wallet" value="500" min="0" class="matte-input w-full rounded-xl px-3 py-2.5 text-sm" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="new-gst" class="block text-xs text-gray-400 mb-1">GST (%)</label>
+                <select id="new-gst" class="matte-input w-full rounded-xl px-3 py-2.5 text-sm">
+                  <option value="0">0%</option>
+                  <option value="5">5%</option>
+                </select>
+              </div>
+              <div>
+                <label for="new-due" class="block text-xs text-gray-400 mb-1">अगली पेमेंट तारीख</label>
+                <input type="text" id="new-due" placeholder="जैसे: 15 जनवरी" class="matte-input w-full rounded-xl px-3.5 py-2.5 text-sm" />
+              </div>
+            </div>
+            <button type="submit" class="w-full rounded-xl bg-amber-500 hover:bg-amber-400 py-3 text-sm font-bold text-gray-950 transition-colors">
+              + रेस्टोरेंट सेव करें
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: QR GENERATOR ==================== -->
+      <section id="page-qr" class="hidden space-y-4">
+        <div id="qr-controls" class="matte-card rounded-2xl p-4 space-y-3">
+          <h3 class="text-base font-bold text-white">क्लाइंट के लिए टेबल QR बनाएं</h3>
+          <div>
+            <label for="qr-client-select" class="block text-xs text-gray-400 mb-1">रेस्टोरेंट चुनें</label>
+            <select id="qr-client-select" class="matte-input w-full rounded-xl px-3 py-2.5 text-sm"></select>
+          </div>
+          <div>
+            <label for="qr-site-url" class="block text-xs text-gray-400 mb-1">आपकी लाइव मेन्यू वेबसाइट का लिंक</label>
+            <input type="url" id="qr-site-url" class="matte-input w-full rounded-xl px-3 py-2 text-xs font-mono" />
+          </div>
+          <div class="grid grid-cols-3 gap-2 items-end">
+            <div>
+              <label for="qr-from" class="block text-xs text-gray-400 mb-1">टेबल से</label>
+              <input type="number" id="qr-from" value="1" min="1" max="50" class="matte-input w-full rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label for="qr-to" class="block text-xs text-gray-400 mb-1">टेबल तक</label>
+              <input type="number" id="qr-to" value="4" min="1" max="50" class="matte-input w-full rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <button type="button" id="make-qr-btn" class="rounded-xl bg-amber-500 hover:bg-amber-400 py-2 text-sm font-bold text-gray-950">बनाएं</button>
+          </div>
+          <button type="button" id="print-standees-btn" class="w-full rounded-xl bg-[#222733] hover:bg-[#2d3444] py-2.5 text-xs font-semibold text-white flex items-center justify-center gap-2">
+            <i data-lucide="printer" class="h-4 w-4"></i>
+            <span>QR स्टैंडी प्रिंट / PDF सेव करें</span>
+          </button>
+        </div>
+
+        <div id="qr-cards-container" class="grid grid-cols-1 gap-4">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: SYNC & SETTINGS ==================== -->
+      <section id="page-settings" class="hidden space-y-4">
+        <!-- Google Sheet Sync -->
+        <div class="matte-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center gap-2 text-emerald-400">
+            <i data-lucide="cloud" class="h-5 w-5"></i>
+            <h3 class="text-base font-bold text-white">Google Sheet लाइव सिंक</h3>
+          </div>
+          <p class="text-xs text-gray-400 leading-relaxed">
+            Google Sheet को <strong class="text-gray-200">Publish to web → CSV</strong> करके लिंक यहाँ सेव करें। ऐप से बदलाव करने के बाद नीचे से CSV कॉपी करके शीट में पेस्ट कर सकते हैं।
+          </p>
+          <form id="settings-sheet-form" class="space-y-2.5">
+            <input type="url" id="settings-sheet-url" placeholder="https://docs.google.com/spreadsheets/d/.../pub?output=csv" class="matte-input w-full rounded-xl px-3 py-2 text-xs font-mono" />
+            <button type="submit" class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 py-2.5 text-xs font-semibold text-white">
+              लिंक सेव करें और सिंक करें
+            </button>
+          </form>
+          <button type="button" id="copy-csv-btn" class="w-full rounded-xl border border-[#2c3240] py-2.5 text-xs font-medium text-amber-400 hover:bg-[#1e232d] flex items-center justify-center gap-2">
+            <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+            <span>Google Sheet के लिए CSV डेटा कॉपी करें</span>
+          </button>
+        </div>
+
+        <!-- Default Menu URL -->
+        <div class="matte-card rounded-2xl p-4 space-y-2.5">
+          <label for="settings-menu-url" class="block text-xs font-semibold text-gray-300">डिफ़ॉल्ट कस्टमर मेन्यू वेबसाइट लिंक</label>
+          <div class="flex gap-2">
+            <input type="url" id="settings-menu-url" class="matte-input flex-1 rounded-xl px-3 py-2 text-xs font-mono" />
+            <button type="button" id="save-menu-url-btn" class="rounded-xl bg-[#262b36] px-4 py-2 text-xs font-semibold text-white">सेव</button>
+          </div>
+        </div>
+
+        <!-- Change PIN -->
+        <div class="matte-card rounded-2xl p-4 space-y-2.5">
+          <label for="settings-new-pin" class="block text-xs font-semibold text-gray-300">ऐप लॉक PIN बदलें</label>
+          <div class="flex gap-2">
+            <input type="password" id="settings-new-pin" inputmode="numeric" maxlength="8" placeholder="नया PIN (कम से कम 4 अंक)" class="matte-input flex-1 rounded-xl px-3 py-2 text-xs font-mono" />
+            <button type="button" id="save-new-pin-btn" class="rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-gray-950">बदलें</button>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom App Navigation Bar -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-30 border-t border-[#202530] bg-[#0d0f12]/95 backdrop-blur-md px-2 py-2 flex items-center justify-around">
+      <button type="button" data-page="home" class="bottom-nav flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-amber-400">
+        <i data-lucide="layout-grid" class="h-5 w-5"></i>
+        <span class="text-[10px] font-semibold">कंट्रोल</span>
+      </button>
+      <button type="button" data-page="add" class="bottom-nav flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-gray-400 hover:text-white">
+        <i data-lucide="plus-circle" class="h-5 w-5"></i>
+        <span class="text-[10px] font-medium">जोड़ें</span>
+      </button>
+      <button type="button" data-page="qr" class="bottom-nav flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-gray-400 hover:text-white">
+        <i data-lucide="qr-code" class="h-5 w-5"></i>
+        <span class="text-[10px] font-medium">QR कोड</span>
+      </button>
+      <button type="button" data-page="settings" class="bottom-nav flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-gray-400 hover:text-white">
+        <i data-lucide="settings" class="h-5 w-5"></i>
+        <span class="text-[10px] font-medium">सिंक/PIN</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 space-y-2 pointer-events-none w-[90%] max-w-xs"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'apnamenu_master_app_v1';
+      const DEFAULT_STATE = {
+        pin: '1234',
+        sheetCsvUrl: '',
+        menuBaseUrl: 'https://apnamenu.netlify.app',
+        filterStatus: 'ALL',
+        searchQuery: '',
+        totalEarned: 345,
+        clients: [
+          { id: 'royal-tadka', name: 'रॉयल तड़का रेस्टोरेंट', whatsapp: '919876543210', gst: 5, commPct: 5, wallet: 650, due: '15 जन', status: 'ACTIVE' },
+          { id: 'sharma-dhaba', name: 'शर्मा हाइवे ढाबा', whatsapp: '919811223344', gst: 0, commPct: 4, wallet: 120, due: '10 जन', status: 'ACTIVE' },
+          { id: 'narmada-cafe', name: 'नर्मदा फ़ैमिली कैफ़े', whatsapp: '919755443322', gst: 5, commPct: 5, wallet: 0, due: 'वॉलेट खाली', status: 'PAUSED' }
+        ]
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) return Object.assign({}, DEFAULT_STATE, JSON.parse(raw));
+        } catch (e) {}
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      let state = loadState();
+
+      function showToast(msg, type = 'success') {
+        const box = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = `rounded-xl border px-3.5 py-2 text-xs font-semibold text-center shadow-xl ${
+          type === 'error'
+            ? 'bg-red-950/95 border-red-500/50 text-red-100'
+            : 'bg-[#1a202c] border-emerald-500/50 text-emerald-100'
+        }`;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => { el.remove(); }, 2500);
+      }
+
+      function copyTextSafe(text, okMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(okMsg)).catch(() => fallbackCopy(text, okMsg));
+        } else {
+          fallbackCopy(text, okMsg);
+        }
+      }
+
+      function fallbackCopy(text, okMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(okMsg);
+        } catch (e) {
+          showToast('कॉपी नहीं हो सका', 'error');
+        }
+        ta.remove();
+      }
+
+      // Lock Screen
+      document.getElementById('pin-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = document.getElementById('pin-input').value.trim();
+        if (val === state.pin) {
+          document.getElementById('lock-screen').classList.add('hidden');
+          document.getElementById('pin-input').value = '';
+          renderAll();
+        } else {
+          showToast('गलत PIN! डिफ़ॉल्ट PIN: 1234', 'error');
+        }
+      });
+
+      document.getElementById('lock-app-btn').addEventListener('click', () => {
+        document.getElementById('lock-screen').classList.remove('hidden');
+      });
+
+      // Page Navigation
+      const pages = {
+        home: document.getElementById('page-home'),
+        add: document.getElementById('page-add'),
+        qr: document.getElementById('page-qr'),
+        settings: document.getElementById('page-settings')
+      };
+
+      function openPage(name) {
+        Object.keys(pages).forEach((k) => pages[k].classList.toggle('hidden', k !== name));
+        document.querySelectorAll('.bottom-nav').forEach((btn) => {
+          const active = btn.getAttribute('data-page') === name;
+          btn.className = active
+            ? 'bottom-nav flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-amber-400'
+            : 'bottom-nav flex flex-col items-center gap-0.5 px-3 py-1 rounded-xl text-gray-400 hover:text-white';
+        });
+        if (name === 'qr') {
+          populateQrClients();
+          renderQRCards();
+        }
+        if (name === 'settings') {
+          document.getElementById('settings-sheet-url').value = state.sheetCsvUrl || '';
+          document.getElementById('settings-menu-url').value = state.menuBaseUrl || '';
+        }
+      }
+
+      document.querySelectorAll('.bottom-nav').forEach((btn) => {
+        btn.addEventListener('click', () => openPage(btn.getAttribute('data-page')));
+      });
+
+      // Home: KPIs & Client List
+      function renderClients() {
+        const total = state.clients.length;
+        const activeCount = state.clients.filter((c) => c.status === 'ACTIVE').length;
+        const pausedCount = total - activeCount;
+
+        document.getElementById('kpi-total').textContent = total;
+        document.getElementById('kpi-active').textContent = activeCount;
+        document.getElementById('kpi-paused').textContent = pausedCount;
+        document.getElementById('kpi-earned').textContent = Math.round(state.totalEarned || 0);
+
+        const q = state.searchQuery.trim().toLowerCase();
+        const filtered = state.clients.filter((c) => {
+          if (state.filterStatus !== 'ALL' && c.status !== state.filterStatus) return false;
+          if (q && !c.name.toLowerCase().includes(q) && !c.id.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const list = document.getElementById('clients-list');
+        list.innerHTML = '';
+
+        if (filtered.length === 0) {
+          list.innerHTML = '<div class="matte-card rounded-2xl p-6 text-center text-xs text-gray-400">कोई रेस्टोरेंट नहीं मिला।</div>';
+          return;
+        }
+
+        filtered.forEach((c) => {
+          const isPaused = c.status === 'PAUSED';
+          const wallet = Number(c.wallet || 0);
+          const commPct = Number(c.commPct || 5);
+          const lowWallet = wallet <= 100;
+          const menuLink = `${state.menuBaseUrl.replace(/#.*$/, '')}#r=${c.id}&table=1`;
+          const card = document.createElement('div');
+          card.className = `matte-card rounded-2xl p-4 space-y-3 ${isPaused ? 'border-red-500/30' : ''}`;
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-sm font-bold text-white truncate">${c.name}</h3>
+                  <span class="rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    isPaused ? 'bg-red-500/20 text-red-400' : 'bg-emerald-500/20 text-emerald-400'
+                  }">${isPaused ? 'बंद (PAUSED)' : 'चालू (ACTIVE)'}</span>
+                </div>
+                <p class="text-[11px] text-gray-400 font-mono mt-0.5">ID: ${c.id} • WA: ${c.whatsapp}</p>
+                <div class="flex items-center gap-2 mt-1 flex-wrap">
+                  <span class="text-[11px] font-semibold text-amber-400">कमीशन: ${commPct}%</span>
+                  <span class="text-[11px] font-semibold ${lowWallet ? 'text-red-400' : 'text-emerald-400'}">• वॉलेट: ₹${wallet}</span>
+                  ${wallet <= 0 ? '<span class="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] text-red-300">रिचार्ज ज़रूरी</span>' : ''}
+                </div>
+              </div>
+              <button type="button" data-toggle="${c.id}" class="shrink-0 rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
+                isPaused ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-red-600/85 hover:bg-red-500 text-white'
+              }">
+                ${isPaused ? 'चालू करें' : 'बंद करें'}
+              </button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 pt-2 border-t border-[#222733]">
+              <button type="button" data-recharge="${c.id}" class="rounded-xl bg-emerald-600/15 border border-emerald-500/30 hover:bg-emerald-600/25 py-1.5 text-[11px] font-semibold text-emerald-300">
+                +₹500
+              </button>
+              <button type="button" data-deduct="${c.id}" class="rounded-xl bg-amber-500/15 border border-amber-500/30 hover:bg-amber-500/25 py-1.5 text-[11px] font-semibold text-amber-300">
+                ₹1000 बिल
+              </button>
+              <button type="button" data-remwa="${c.id}" class="rounded-xl bg-[#1f242e] hover:bg-[#2a303d] py-1.5 text-[11px] font-medium text-gray-200">
+                रिमाइंडर
+              </button>
+              <button type="button" data-copylink="${menuLink}" class="rounded-xl bg-[#1f242e] hover:bg-[#2a303d] py-1.5 text-[11px] font-medium text-gray-200">
+                लिंक
+              </button>
+            </div>
+          `;
+          list.appendChild(card);
+        });
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+
+      document.getElementById('clients-list').addEventListener('click', (e) => {
+        const toggleBtn = e.target.closest('[data-toggle]');
+        const copyBtn = e.target.closest('[data-copylink]');
+        const remBtn = e.target.closest('[data-remwa]');
+        const delBtn = e.target.closest('[data-del]');
+
+        if (toggleBtn) {
+          const id = toggleBtn.getAttribute('data-toggle');
+          const c = state.clients.find((x) => x.id === id);
+          if (c) {
+            c.status = c.status === 'PAUSED' ? 'ACTIVE' : 'PAUSED';
+            saveState();
+            renderClients();
+            showToast(`${c.name} ${c.status === 'ACTIVE' ? 'चालू हो गया' : 'बंद कर दिया गया'}`);
+          }
+        } else if (copyBtn) {
+          copyTextSafe(copyBtn.getAttribute('data-copylink'), 'मेन्यू लिंक कॉपी हो गया!');
+        } else if (remBtn) {
+          const id = remBtn.getAttribute('data-remwa');
+          const c = state.clients.find((x) => x.id === id);
+          if (c && c.whatsapp) {
+            const msg = `नमस्ते ${c.name}, आपका अपना मेन्यू QR मेन्यू सब्सक्रिप्शन (₹${c.fee || 499}) बकाया है। सेवा चालू रखने के लिए कृपया पेमेंट करें। धन्यवाद — अपना मेन्यू`;
+            window.open(`https://wa.me/${c.whatsapp}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+          }
+        } else if (delBtn) {
+          const id = delBtn.getAttribute('data-del');
+          state.clients = state.clients.filter((x) => x.id !== id);
+          saveState();
+          renderClients();
+          showToast('क्लाइंट हटाया गया');
+        } else if (e.target.closest('[data-recharge]')) {
+          const id = e.target.closest('[data-recharge]').getAttribute('data-recharge');
+          const c = state.clients.find((x) => x.id === id);
+          if (c) {
+            c.wallet = Number(c.wallet || 0) + 500;
+            c.status = 'ACTIVE';
+            saveState();
+            renderClients();
+            showToast(`${c.name} में ₹500 रिचार्ज जुड़ा (चालू)`);
+          }
+        } else if (e.target.closest('[data-deduct]')) {
+          const id = e.target.closest('[data-deduct]').getAttribute('data-deduct');
+          const c = state.clients.find((x) => x.id === id);
+          if (c) {
+            const pct = Number(c.commPct || 5);
+            const cut = Math.round((1000 * pct) / 100);
+            c.wallet = Math.max(0, Number(c.wallet || 0) - cut);
+            state.totalEarned = Number(state.totalEarned || 0) + cut;
+            if (c.wallet <= 0) c.status = 'PAUSED';
+            saveState();
+            renderClients();
+            showToast(`₹1000 बिल से ₹${cut} (${pct}%) कमीशन कटा!`);
+          }
+        }
+      });
+
+      document.getElementById('client-search').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderClients();
+      });
+
+      document.querySelectorAll('.filter-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.filterStatus = btn.getAttribute('data-filter');
+          document.querySelectorAll('.filter-pill').forEach((b) => {
+            const act = b.getAttribute('data-filter') === state.filterStatus;
+            b.className = act
+              ? 'filter-pill flex-1 rounded-xl py-1.5 text-xs font-semibold bg-amber-500 text-gray-950'
+              : 'filter-pill flex-1 rounded-xl py-1.5 text-xs font-medium bg-[#161920] border border-[#252a35] text-gray-300';
+          });
+          renderClients();
+        });
+      });
+
+      // Add Client
+      document.getElementById('add-client-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('new-id').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-');
+        const name = document.getElementById('new-name').value.trim();
+        const whatsapp = document.getElementById('new-wa').value.replace(/\D/g, '');
+        const commPct = parseFloat(document.getElementById('new-comm').value) || 5;
+        const wallet = parseInt(document.getElementById('new-wallet').value, 10) || 0;
+        const gst = parseInt(document.getElementById('new-gst').value, 10) || 0;
+        const due = document.getElementById('new-due').value.trim() || 'प्रीपेड';
+        if (!id || !name) return;
+        if (state.clients.some((c) => c.id === id)) {
+          showToast('यह ID पहले से मौजूद है', 'error');
+          return;
+        }
+        state.clients.unshift({ id, name, whatsapp, gst, commPct, wallet, due, status: wallet > 0 ? 'ACTIVE' : 'PAUSED' });
+        saveState();
+        e.target.reset();
+        openPage('home');
+        renderClients();
+        showToast(`${name} जुड़ गया!`);
+      });
+
+      // QR Generator
+      function populateQrClients() {
+        const sel = document.getElementById('qr-client-select');
+        const prev = sel.value;
+        sel.innerHTML = '';
+        state.clients.forEach((c) => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.name;
+          sel.appendChild(opt);
+        });
+        if (prev && state.clients.some((c) => c.id === prev)) sel.value = prev;
+        document.getElementById('qr-site-url').value = state.menuBaseUrl;
+      }
+
+      function renderQRCards() {
+        const restId = document.getElementById('qr-client-select').value || (state.clients[0] && state.clients[0].id) || 'demo';
+        const rest = state.clients.find((c) => c.id === restId) || { name: 'अपना मेन्यू' };
+        const base = (document.getElementById('qr-site-url').value.trim() || state.menuBaseUrl).replace(/#.*$/, '');
+        let from = parseInt(document.getElementById('qr-from').value, 10) || 1;
+        let to = parseInt(document.getElementById('qr-to').value, 10) || 4;
+        if (to < from) to = from;
+        if (to - from > 9) to = from + 9;
+
+        const container = document.getElementById('qr-cards-container');
+        container.innerHTML = '';
+        for (let t = from; t <= to; t++) {
+          const url = `${base}#r=${restId}&table=${t}`;
+          const card = document.createElement('div');
+          card.className = 'qr-standee matte-card rounded-2xl p-5 flex flex-col items-center text-center space-y-2.5';
+          card.innerHTML = `
+            <div class="w-full flex justify-between text-xs border-b border-[#252a35] pb-2">
+              <span class="font-bold text-amber-400">अपना मेन्यू</span>
+              <span class="font-bold text-white">टेबल #${t}</span>
+            </div>
+            <p class="text-sm font-bold text-white">${rest.name}</p>
+            <div id="master-qr-${t}" class="qr-box bg-white p-2.5 rounded-xl"></div>
+            <p class="text-[11px] font-semibold text-emerald-400">स्कैन करें और WhatsApp पर ऑर्डर करें</p>
+          `;
+          container.appendChild(card);
+          try {
+            if (typeof QRCode !== 'undefined') {
+              new QRCode(document.getElementById(`master-qr-${t}`), {
+                text: url,
+                width: 140,
+                height: 140,
+                colorDark: '#0d0f12',
+                colorLight: '#ffffff'
+              });
+            }
+          } catch (e) {}
+        }
+      }
+
+      document.getElementById('make-qr-btn').addEventListener('click', renderQRCards);
+      document.getElementById('print-standees-btn').addEventListener('click', () => window.print());
+
+      // Sync & Settings
+      async function syncSheet() {
+        if (!state.sheetCsvUrl) {
+          showToast('पहले Google Sheet CSV लिंक सेव करें', 'error');
+          return;
+        }
+        try {
+          const res = await fetch(state.sheetCsvUrl, { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const text = await res.text();
+          const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          if (lines.length < 2) throw new Error('खाली शीट');
+          const headers = lines[0].split(',').map((h) => h.trim().toLowerCase());
+          const updated = [];
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(',').map((c) => c.trim());
+            const row = {};
+            headers.forEach((h, idx) => { row[h] = cols[idx] || ''; });
+            if (row.id) {
+              const old = state.clients.find((x) => x.id === row.id) || {};
+              updated.push({
+                id: row.id,
+                name: row.name || row.id,
+                whatsapp: (row.whatsapp || '').replace(/\D/g, ''),
+                gst: parseInt(row.gst, 10) || 0,
+                fee: old.fee || 499,
+                due: old.due || 'मासिक',
+                status: (row.status || 'ACTIVE').toUpperCase() === 'PAUSED' ? 'PAUSED' : 'ACTIVE'
+              });
+            }
+          }
+          if (updated.length > 0) {
+            state.clients = updated;
+            saveState();
+            renderClients();
+            showToast(`${updated.length} रेस्टोरेंट सिंक हो गए!`);
+          }
+        } catch (err) {
+          showToast('शीट सिंक नहीं हो पाई', 'error');
+        }
+      }
+
+      document.getElementById('sync-now-btn').addEventListener('click', syncSheet);
+
+      document.getElementById('settings-sheet-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.sheetCsvUrl = document.getElementById('settings-sheet-url').value.trim();
+        saveState();
+        syncSheet();
+      });
+
+      document.getElementById('copy-csv-btn').addEventListener('click', () => {
+        const header = 'id,name,whatsapp,gst,status';
+        const rows = state.clients.map((c) => `${c.id},${c.name},${c.whatsapp},${c.gst},${c.status}`);
+        copyTextSafe([header, ...rows].join('\n'), 'CSV डेटा कॉपी हो गया! अब Google Sheet में पेस्ट करें');
+      });
+
+      document.getElementById('save-menu-url-btn').addEventListener('click', () => {
+        const u = document.getElementById('settings-menu-url').value.trim();
+        if (u) {
+          state.menuBaseUrl = u;
+          saveState();
+          showToast('मेन्यू लिंक सेव हो गया');
+        }
+      });
+
+      document.getElementById('save-new-pin-btn').addEventListener('click', () => {
+        const p = document.getElementById('settings-new-pin').value.trim();
+        if (p.length < 4) {
+          showToast('PIN कम से कम 4 अंकों का रखें', 'error');
+          return;
+        }
+        state.pin = p;
+        document.getElementById('settings-new-pin').value = '';
+        saveState();
+        showToast('नया PIN सेव हो गया!');
+      });
+
+      function renderAll() {
+        renderClients();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
